@@ -1,0 +1,58 @@
+name: Build OpenWrt
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install deps
+      run: |
+        sudo apt update
+        sudo apt install -y build-essential clang flex bison g++ gawk \
+        git libncurses-dev libssl-dev unzip wget python3
+
+    - name: Get OpenWrt
+      run: |
+        git clone https://git.openwrt.org/openwrt/openwrt.git
+        cd openwrt
+        git checkout master
+
+    - name: Feeds
+      run: |
+        cd openwrt
+        ./scripts/feeds update -a
+        ./scripts/feeds install -a
+
+    - name: Config
+      run: |
+        cd openwrt
+        cat > .config << EOF
+        CONFIG_TARGET_mediatek=y
+        CONFIG_TARGET_mediatek_filogic=y
+        CONFIG_TARGET_mediatek_filogic_DEVICE_cudy_tr3000-v1=y
+        CONFIG_PACKAGE_luci=y
+        CONFIG_PACKAGE_luci-ssl-nginx=y
+        CONFIG_PACKAGE_kmod-usb-net-cdc-mbim=y
+        CONFIG_PACKAGE_modemmanager=y
+        CONFIG_PACKAGE_luci-app-modemmanager=y
+        CONFIG_PACKAGE_luci-app-firewall=y
+        CONFIG_PACKAGE_wireguard-tools=y
+        EOF
+
+        make defconfig
+
+    - name: Build
+      run: |
+        cd openwrt
+        make -j2
+
+    - name: Upload
+      uses: actions/upload-artifact@v4
+      with:
+        name: openwrt
+        path: openwrt/bin/targets/**/*
